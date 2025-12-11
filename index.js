@@ -1,43 +1,42 @@
-// Создаем Игрока
-var player = { x: 20, y: 20, size: 20 };
+// ШАГ 1 — Загружаем картинки
+var imgPlayer = new Image(); imgPlayer.src = "marioo.png";
+var imgCoin   = new Image(); imgCoin.src   = "coin.png";
+var imgBg     = new Image(); imgBg.src     = "background.png";
 
-// Создаем Стены
+// ШАГ 2 — Загружаем звуки (только события)
+var hit = new Audio("hit.mp3");
+var win = new Audio("win.mp3");
+
+// Игрок
+var player = { x: 20, y: 20, size: 40 }; // Поменял размер игрока
+
+// Стены 
 var walls = [
     {x: 100, y: 0, width: 10, height: 200, color: 'red'},
     {x: 200, y: 70, width: 10, height: 200, color: 'blue'},
     {x: 300, y: 150, width: 10, height: 120, color: 'green'},
 ];
 
-// Создаем Движущуюся Цель
-var finish = {
-    x: 440, y: 20, size: 20,
-    speedY: 2, 
-    minY: 20, maxY: 230 
-};
+// Цель
+var finish = { x: 420, y: 20, size: 40, speedY: 2, minY: 20, maxY: 230 };
 
-//  Запуск игры
+// Старт
 function startGame() {
-    drawEverything();
-    // Запускаем таймер, чтобы цель двигалась
-    setInterval(gameLoop, 10); 
+  setInterval(gameLoop, 10);
+  drawEverything();
 }
 
-// Функция отрисовки элементов
+// ШАГ 4 — Отрисовываем фон, игрока, цель, стены
 function drawEverything() {
-    var canvas = document.getElementById("gameCanvas");
-    var ctx = canvas.getContext("2d");
-    
-    ctx.clearRect(0, 0, 470, 270); // Очищаем холст
-    
-    // Рисуем Цель
-    ctx.fillStyle = "lightgray"; // Цвет цели
-    ctx.fillRect(finish.x, finish.y, finish.size, finish.size);
-    
-    // Рисуем Игрока
-    ctx.fillStyle = "blue"; // Цвет игрока
-    ctx.fillRect(player.x, player.y, player.size, player.size);
-    
-    // Рисуем Стены
+  var canvas = gameCanvas;
+  var ctx = canvas.getContext("2d");
+
+  // Рисуем фон, цель, игрока. Удаляем прежнийий код отрисовки игрока и цели
+  ctx.drawImage(imgBg, 0, 0, canvas.width, canvas.height); // фон
+  ctx.drawImage(imgCoin, finish.x, finish.y, finish.size, finish.size); // цель
+  ctx.drawImage(imgPlayer, player.x, player.y, player.size, player.size); // игрок
+
+    // Рисуем Стены (оставляем блок)
     for (var i = 0; i < walls.length; i++) {
         var wall = walls[i];
         ctx.fillStyle = wall.color; // Цвет стены
@@ -45,70 +44,66 @@ function drawEverything() {
     }
 }
 
+// Движение игрока
+function move(d) {
+  if (d === 'right') player.x += 10;
+  if (d === 'left')  player.x -= 10;
+  if (d === 'up')    player.y -= 10;
+  if (d === 'down')  player.y += 10;
 
-// Функция движения и проверки
-function move(direction) {
-    if (direction === 'right') player.x += 10;
-    else if (direction === 'left') player.x -= 10;
-    else if (direction === 'up') player.y -= 10;
-    else if (direction === 'down') player.y += 10;
+  // ШАГ 5 — границы холста  -- новое пишем
+  if (player.x < 0) player.x = 0;
+  if (player.y < 0) player.y = 0;
+  if (player.x + player.size > 470) player.x = 470 - player.size;
+  if (player.y + player.size > 270) player.y = 270 - player.size;
 
-    // Проверяем столкновения со стенами
-    for (var i = 0; i < walls.length; i++) {
-        var wall = walls[i];
-        if (player.x < wall.x + wall.width &&
-            player.x + player.size > wall.x &&
-            player.y < wall.y + wall.height &&
-            player.y + player.size > wall.y) {
-            
-            alert("Столкновение!");
-            player.x = 20;
-            player.y = 20;
-            break; // Останавливаем проверку
-        }
+  // Сразу после шага 5
+  // ШАГ 6 — проверяем столкновение со стеной
+  for (var w of walls) {
+    if (player.x < w.x + w.width &&
+        player.x + player.size > w.x &&
+        player.y < w.y + w.height &&
+        player.y + player.size > w.y) {
+
+      hit.play();                  // звук удара -- добавить 
+      alert("Столкновение!");
+      player.x = 20; player.y = 20;
+      break;
     }
-    // Проверяем победу
-    checkWin(); 
-    
-    drawEverything();
+  }
+
+  checkWin();
+  drawEverything();
 }
 
-//  Цикл для анимации
+// Движение цели
 function gameLoop() {
+  finish.y += finish.speedY;
+  if (finish.y >= finish.maxY || finish.y <= finish.minY)
+      finish.speedY *= -1;
 
-    // 1. Двигаем цель
-    finish.y += finish.speedY; // Двигаем цель по вертикали
-    
-    // 2. Проверяем границы цели
-    if (finish.y >= finish.maxY || finish.y <= finish.minY) {
-        finish.speedY = finish.speedY * -1; // Меняем направление
-    }
-    
-    // 3. Проверяем победу (т.к. цель только что сдвинулась)
-    checkWin();
-    
-    // 4. Перерисовываем
-    drawEverything();
+  checkWin();
+  drawEverything();
 }
 
-// Проверка победы
+// ШАГ 7 — проверка победы
 function checkWin() {
-    // Проверяем пересечение игрока с движущейся целью
-     if (
-         player.x < finish.x + finish.size &&
-         player.x + player.size > finish.x &&
-         player.y < finish.y + finish.size &&
-         player.y + player.size > finish.y
-    ) {
-        alert("Победа! Ты поймал движущуюся цель!");
-        player.x = 20;
-        player.y = 20;
-    }
+  if (
+    player.x < finish.x + finish.size &&
+    player.x + player.size > finish.x &&
+    player.y < finish.y + finish.size &&
+    player.y + player.size > finish.y
+  ) {
+    win.play();                  // звук победы
+    alert("Победа!");
+    player.x = 20; player.y = 20;
+  }
 }
-// Обработчик нажатий клавиш
+
+// управление клавиатурой
 document.onkeydown = e => move(
-    e.key === "ArrowRight" ? "right" :
-    e.key === "ArrowLeft"  ? "left"  :
-    e.key === "ArrowUp"    ? "up"    :
-    e.key === "ArrowDown"  ? "down"  : ""
+  e.key === "ArrowRight" ? "right" :
+  e.key === "ArrowLeft"  ? "left"  :
+  e.key === "ArrowUp"    ? "up"    :
+  e.key === "ArrowDown"  ? "down"  : ""
 );
